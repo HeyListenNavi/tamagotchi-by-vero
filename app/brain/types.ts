@@ -1,4 +1,4 @@
-import type { RandomGenerator } from 'pure-rand/types/RandomGenerator';
+import type { RandomGenerator } from 'pure-rand';
 
 export interface TileCoordinate {
     x: number;
