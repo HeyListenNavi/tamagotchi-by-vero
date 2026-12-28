@@ -23,6 +23,7 @@ import {
     findNearestAdjacent,
     findPath,
     getInteractionTiles,
+    pickPropByTags,
     pickWalkableTile,
     toGridTile,
 } from './grid';
@@ -413,7 +414,7 @@ export class PetEngine {
         preferredPropTags?: string[]
     ): { prop: Prop | null; tiles: TileCoordinate[] } {
         if (preferredPropTags && preferredPropTags.length > 0) {
-            const preferred = this.pickPropByTags(env, preferredPropTags);
+            const preferred = pickPropByTags(env, preferredPropTags, this.rng);
             if (preferred) {
                 return {
                     prop: preferred,
@@ -423,7 +424,7 @@ export class PetEngine {
         }
 
         if (action.pickTarget) {
-            const picked = action.pickTarget(this.state, env, this.rng);
+            const picked = action.pickTarget(this.state, env, this.rng, grid);
             const prop = picked.propInstanceId
                 ? (env.placedProps.find(
                     (p) => p.id === picked.propInstanceId
@@ -433,107 +434,7 @@ export class PetEngine {
             return { prop, tiles: prop ? getInteractionTiles(prop) : [] };
         }
 
-        switch (action) {
-            case wander:
-            case bolt: {
-                const tile = pickWalkableTile(grid, this.rng);
-                return { prop: null, tiles: tile ? [tile] : [] };
-            }
-
-            case nap: {
-                if (env.weather === 'hot') {
-                    const tile = pickWalkableTile(grid, this.rng);
-                    return { prop: null, tiles: tile ? [tile] : [] };
-                }
-                if (
-                    (env.weather === 'storm' || env.weather === 'windy') &&
-                    this.state.genome.boldness < 0.45
-                ) {
-                    const box = this.pickPropByTags(env, ['box']);
-                    if (box) {
-                        return { prop: box, tiles: getInteractionTiles(box) };
-                    }
-                }
-                const cozy = this.pickPropByTags(env, [
-                    'bed',
-                    'box',
-                    'rug',
-                    'perch',
-                ]);
-                return cozy
-                    ? { prop: cozy, tiles: getInteractionTiles(cozy) }
-                    : { prop: null, tiles: [] };
-            }
-
-            case inspectProp: {
-                if (env.placedProps.length === 0) {
-                    return { prop: null, tiles: [] };
-                }
-                const prop = this.rng.pick(env.placedProps);
-                return { prop, tiles: getInteractionTiles(prop) };
-            }
-
-            case playToy: {
-                const toy = this.pickPropByTags(env, ['toy', 'box']);
-                if (toy) return { prop: toy, tiles: getInteractionTiles(toy) };
-                const tile = pickWalkableTile(grid, this.rng);
-                return { prop: null, tiles: tile ? [tile] : [] };
-            }
-
-            case warmUp: {
-                const warmProp = this.pickPropByTags(env, [
-                    'lamp',
-                    'bed',
-                    'box',
-                    'rug',
-                ]);
-                if (warmProp) {
-                    return {
-                        prop: warmProp,
-                        tiles: getInteractionTiles(warmProp),
-                    };
-                }
-                return { prop: null, tiles: [{ x: 3, z: 3 }] };
-            }
-
-            case eat: {
-                const food = this.pickPropByTags(env, ['food', 'bowl']);
-                return food
-                    ? { prop: food, tiles: getInteractionTiles(food) }
-                    : { prop: null, tiles: [] };
-            }
-
-            case tapGlass: {
-                const frontTile =
-                    pickWalkableTile(
-                        grid,
-                        this.rng,
-                        (t) => t.z === GRID_SIZE - 1
-                    ) ?? pickWalkableTile(grid, this.rng);
-                return { prop: null, tiles: frontTile ? [frontTile] : [] };
-            }
-
-            case coldShoulder: {
-                const cornerTile =
-                    pickWalkableTile(
-                        grid,
-                        this.rng,
-                        (t) => t.x <= 2 && t.z === 0
-                    ) ?? pickWalkableTile(grid, this.rng);
-                return { prop: null, tiles: cornerTile ? [cornerTile] : [] };
-            }
-
-            default:
-                return { prop: null, tiles: [] };
-        }
-    }
-
-    private pickPropByTags(env: Environment, tags: string[]): Prop | null {
-        const matches = env.placedProps.filter((p) =>
-            p.tags.some((t) => tags.includes(t))
-        );
-        if (matches.length === 0) return null;
-        return this.rng.pick(matches);
+        return { prop: null, tiles: [] };
     }
 }
 

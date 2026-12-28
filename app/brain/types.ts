@@ -11,6 +11,11 @@ export interface PositionCoordinate {
     z: number;
 }
 
+export interface TargetPick {
+    propInstanceId?: string | null;
+    tile?: TileCoordinate | null;
+}
+
 export interface Action {
     id: string;
     durationSeconds: number;
@@ -24,8 +29,9 @@ export interface Action {
     pickTarget?: (
         state: CreatureState,
         environment: Environment,
-        rng: Random
-    ) => { propInstanceId?: string | null; tile?: TileCoordinate | null };
+        rng: Random,
+        grid: PF.Grid
+    ) => TargetPick;
 
     present: (state: CreatureState, environment: Environment) => void;
 }

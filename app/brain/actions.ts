@@ -1,6 +1,13 @@
 import { scaleLinear, scalePow, scaleSqrt } from 'd3-scale';
 import { clamp } from 'es-toolkit';
-import { Action, CreatureState, Environment } from './types';
+import { GRID_SIZE, pickPropByTags, pickWalkableTile } from './grid';
+import { Action, CreatureState, Environment, Prop, TargetPick } from './types';
+
+const NONE: TargetPick = { propInstanceId: null, tile: null };
+
+const propPick = (prop: Prop | null): TargetPick =>
+    prop ? { propInstanceId: prop.id, tile: null } : NONE;
+
 
 const present = (): void => {};
 
@@ -33,6 +40,10 @@ export const idle: Action = {
 
 export const wander: Action = {
     id: 'wander',
+    pickTarget: (_s, _e, rng, grid) => ({
+        propInstanceId: null,
+        tile: pickWalkableTile(grid, rng),
+    }),
     durationSeconds: 25,
     cooldownSeconds: 60, // 25s active + 35s break
     moveSpeed: 1.0,
@@ -81,6 +92,21 @@ export const wander: Action = {
 
 export const nap: Action = {
     id: 'nap',
+    pickTarget: (s, env, rng, grid) => {
+        if (env.weather === 'hot') {
+            return { propInstanceId: null, tile: pickWalkableTile(grid, rng) };
+        }
+        if (
+            (env.weather === 'storm' || env.weather === 'windy') &&
+            s.genome.boldness < 0.45
+        ) {
+            const box = pickPropByTags(env, ['box'], rng);
+            if (box) return propPick(box);
+        }
+        return propPick(
+            pickPropByTags(env, ['bed', 'box', 'rug', 'perch'], rng)
+        );
+    },
     durationSeconds: 120,
     cooldownSeconds: 300, // 120s nap + 180s awake break
     moveSpeed: 0.75,
@@ -146,6 +172,8 @@ export const nap: Action = {
 
 export const inspectProp: Action = {
     id: 'inspect_prop',
+    pickTarget: (_s, env, rng) =>
+        env.placedProps.length ? propPick(rng.pick(env.placedProps)) : NONE,
     durationSeconds: 20,
     cooldownSeconds: 60, // 20s active + 40s break
     moveSpeed: 1.0,
@@ -180,6 +208,11 @@ export const inspectProp: Action = {
 
 export const playToy: Action = {
     id: 'play_toy',
+    pickTarget: (_s, env, rng, grid) => {
+        const toy = pickPropByTags(env, ['toy', 'box'], rng);
+        if (toy) return propPick(toy);
+        return { propInstanceId: null, tile: pickWalkableTile(grid, rng) };
+    },
     durationSeconds: 25,
     cooldownSeconds: 85, // 25s active + 60s break
     moveSpeed: 1.5,
@@ -217,6 +250,10 @@ export const playToy: Action = {
 
 export const bolt: Action = {
     id: 'bolt',
+    pickTarget: (_s, _e, rng, grid) => ({
+        propInstanceId: null,
+        tile: pickWalkableTile(grid, rng),
+    }),
     durationSeconds: 15,
     cooldownSeconds: 150, // 15s sprint + 135s break
     moveSpeed: 2.3,
@@ -299,6 +336,12 @@ export const groom: Action = {
 
 export const warmUp: Action = {
     id: 'warm_up',
+    pickTarget: (_s, env, rng) => {
+        const prop = pickPropByTags(env, ['lamp', 'bed', 'box', 'rug'], rng);
+        return prop
+            ? propPick(prop)
+            : { propInstanceId: null, tile: { x: 3, z: 3 } };
+    },
     durationSeconds: 35,
     cooldownSeconds: 95, // 35s active + 60s break
     moveSpeed: 0.85,
@@ -334,6 +377,8 @@ export const warmUp: Action = {
 
 export const eat: Action = {
     id: 'eat',
+    pickTarget: (_s, env, rng) =>
+        propPick(pickPropByTags(env, ['food', 'bowl'], rng)),
     durationSeconds: 25,
     cooldownSeconds: 115, // 25s active + 90s break
     moveSpeed: 1.0,
@@ -368,6 +413,12 @@ export const eat: Action = {
 
 export const tapGlass: Action = {
     id: 'tap_glass',
+    pickTarget: (_s, _e, rng, grid) => ({
+        propInstanceId: null,
+        tile:
+            pickWalkableTile(grid, rng, (t) => t.z === GRID_SIZE - 1) ??
+            pickWalkableTile(grid, rng),
+    }),
     durationSeconds: 15,
     cooldownSeconds: 90, // 15s active + 75s break
     moveSpeed: 1.2,
@@ -445,6 +496,12 @@ export const stareCamera: Action = {
 
 export const coldShoulder: Action = {
     id: 'cold_shoulder',
+    pickTarget: (_s, _e, rng, grid) => ({
+        propInstanceId: null,
+        tile:
+            pickWalkableTile(grid, rng, (t) => t.x <= 2 && t.z === 0) ??
+            pickWalkableTile(grid, rng),
+    }),
     durationSeconds: 30,
     cooldownSeconds: 150, // 30s active + 120s break
     moveSpeed: 0.9,
