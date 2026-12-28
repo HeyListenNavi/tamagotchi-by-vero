@@ -1,4 +1,4 @@
-import type { RandomGenerator } from 'pure-rand';
+import type { Random } from 'random-js';
 
 export interface TileCoordinate {
     x: number;
@@ -9,7 +9,6 @@ export interface PositionCoordinate {
     x: number;
     z: number;
 }
-
 
 export interface Action {
     id: string;
@@ -24,7 +23,7 @@ export interface Action {
     pickTarget?: (
         state: CreatureState,
         environment: Environment,
-        rng: RandomGenerator
+        rng: Random
     ) => { propInstanceId?: string | null; tile?: TileCoordinate | null };
 
     present: (state: CreatureState, environment: Environment) => void;
@@ -36,16 +35,35 @@ export interface Trigger {
     isActive: (state: CreatureState, environment: Environment) => boolean;
 }
 
-export interface Prop {
+export type Rotation = 0 | 90 | 180 | 270;
+export type WallId = 'back' | 'left' | 'right';
+
+interface BaseProp {
     id: string;
     label: string;
     tags: string[];
-    walkable: boolean;
-    climbable: boolean;
-    tile: TileCoordinate;
-    rotation: 0 | 90 | 180 | 270;
     effects?: Partial<Drives>;
 }
+
+export interface FloorProp extends BaseProp {
+    layer: 'floor' | 'rug';
+    tile: TileCoordinate;
+    size: { w: number; d: number };
+    rotation: Rotation;
+    walkable: boolean;
+    climbable: boolean;
+}
+
+export interface WallProp extends BaseProp {
+    layer: 'wall';
+    wall: WallId;
+    offset: number;
+    elevation: number;
+    size: { w: number; h: number };
+}
+
+export type Prop = FloorProp | WallProp;
+
 
 export type Weather = 'clear' | 'rain' | 'storm' | 'cold' | 'hot' | 'snow' | 'windy' | 'foggy';
 
@@ -99,6 +117,7 @@ export interface Quirk {
     chance?: number;
     cooldownSeconds?: number;
     learnedFrom?: string;
+    preferredPropTags?: string[];
 }
 
 export interface CreatureState {
