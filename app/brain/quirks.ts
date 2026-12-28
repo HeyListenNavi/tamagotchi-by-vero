@@ -1,7 +1,7 @@
 
 import { maxBy } from 'es-toolkit/array/maxBy';
 import { uniqBy } from 'es-toolkit/array/uniqBy';
-import type { Random } from 'random-js';
+import { Random } from 'random-js';
 import {
     bolt,
     coldShoulder,
@@ -12,7 +12,7 @@ import {
     wander,
     warmUp,
 } from './actions';
-import type { CreatureState, Environment, Quirk, Trigger } from './types';
+import { CreatureState, Environment, Quirk, Trigger } from './types';
 
 export const chargerConnected: Trigger = {
     id: 'charger_connected',

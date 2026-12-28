@@ -1,6 +1,6 @@
 import { scaleLinear, scalePow, scaleSqrt } from 'd3-scale';
 import { clamp } from 'es-toolkit';
-import type { Action, CreatureState, Environment } from './types';
+import { Action, CreatureState, Environment } from './types';
 
 const present = (): void => {};
 

@@ -1,8 +1,8 @@
 import { clamp, maxBy } from 'es-toolkit';
 
-import { ALL_ACTIONS, idle, recoil } from './actions';
-import type { Action, CreatureState, Environment } from './types';
 import { Random } from 'random-js';
+import { ALL_ACTIONS, idle, recoil } from './actions';
+import { Action, CreatureState, Environment } from './types';
 
 const FOCUS_WEIGHT = 0.2;
 const RANDOM_NOISE_WEIGHT = 0.08;

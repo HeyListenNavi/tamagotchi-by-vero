@@ -7,10 +7,10 @@ import {
     range,
 } from 'es-toolkit';
 import PF from 'pathfinding';
-import type { Random } from 'random-js';
+import { Random } from 'random-js';
 import { P, match } from 'ts-pattern';
 
-import type {
+import {
     FloorProp,
     Prop,
     Rotation,

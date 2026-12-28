@@ -1,4 +1,5 @@
-import type { Random } from 'random-js';
+import PF from 'pathfinding';
+import { Random } from 'random-js';
 
 export interface TileCoordinate {
     x: number;
