@@ -11,6 +11,7 @@ import { Random } from 'random-js';
 import { P, match } from 'ts-pattern';
 
 import {
+    Environment,
     FloorProp,
     Prop,
     Rotation,
@@ -206,4 +207,15 @@ export function pickWalkableTile(
         (tile) => grid.isWalkableAt(tile.x, tile.z) && (!filter || filter(tile))
     );
     return candidates.length > 0 ? rng.pick(candidates) : null;
+}
+
+export function pickPropByTags(
+    env: Environment,
+    tags: string[],
+    rng: Random
+): Prop | null {
+    const matches = env.placedProps.filter((p) =>
+        p.tags.some((t) => tags.includes(t))
+    );
+    return matches.length ? rng.pick(matches) : null;
 }
