@@ -1,6 +1,6 @@
 import { clamp } from 'es-toolkit';
-import type PF from 'pathfinding';
-import type { Random } from 'random-js';
+import PF from 'pathfinding';
+import { Random } from 'random-js';
 
 import {
     bolt,
@@ -15,8 +15,7 @@ import {
     wander,
     warmUp,
 } from './actions';
-import type { ActionDecision } from './brain';
-import { pickAction } from './brain';
+import { ActionDecision, pickAction } from './brain';
 import {
     GRID_SIZE,
     buildGrid,
@@ -28,7 +27,7 @@ import {
     toGridTile,
 } from './grid';
 import { checkQuirks, rollBirthQuirks } from './quirks';
-import type {
+import {
     Action,
     CreatureState,
     Drives,
@@ -39,20 +38,7 @@ import type {
     Event as SimEvent,
     TileCoordinate,
 } from './types';
-
-export {
-    GRID_SIZE,
-    WALL_HEIGHT,
-    buildGrid,
-    canPlaceProp,
-    findNearestAdjacent,
-    findPath,
-    getFloorFootprint,
-    getFootprint,
-    getInteractionTiles,
-    getWallCells
-} from './grid';
-export { createRng } from './utils';
+import { createRuntimeRng } from './utils';
 
 const BASE_TILES_PER_SEC = 1.4;
 const MAX_OFFLINE_STEP_SECONDS = 5;
@@ -69,18 +55,18 @@ export class PetEngine {
     static create(
         id: string,
         name: string,
-        rng: Random,
+        birthRng: Random,
         overrides?: Partial<
             Pick<CreatureState, 'genome' | 'drives' | 'quirks' | 'position'>
         >,
-        nowMs = 0
+        nowMs = 0,
+        behaviorRng: Random = createRuntimeRng()
     ): PetEngine {
         return new PetEngine(
-            createCreature(id, name, rng, overrides, nowMs),
-            rng
+            createCreature(id, name, birthRng, overrides, nowMs),
+            behaviorRng
         );
     }
-
     tick(
         env: Environment,
         deltaTime: number,
