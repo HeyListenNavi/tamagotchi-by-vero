@@ -304,29 +304,30 @@ export const QUIRK_POOL: Quirk[] = [
     },
 ];
 
-export function rollBirthQuirks(rng: Random, count = 2): Quirk[] {
-    const shuffled = rng.shuffle([...QUIRK_POOL]);
+export class QuirkSystem {
+    constructor(private readonly rng: Random) {}
 
-    return uniqBy(shuffled, (q) => q.trigger.id)
-        .slice(0, count)
-        .map((base) => ({
-            ...base,
-            strength: 0.75 + rng.realZeroToOneExclusive() * 0.2, // 0.75..0.95
-        }));
-}
+    static rollBirthQuirks(rng: Random, count = 2): Quirk[] {
+        const shuffled = rng.shuffle([...QUIRK_POOL]);
 
-export function checkQuirks(
-    state: CreatureState,
-    env: Environment,
-    rng: Random
-): Quirk | null {
-    const firing = state.quirks.filter((quirk) => {
-        const quirkOnCooldown = (state.cooldowns.get(quirk) ?? 0) > 0;
-        const actionOnCooldown = (state.cooldowns.get(quirk.action) ?? 0) > 0;
-        if (quirkOnCooldown || actionOnCooldown) return false;
-        if (!quirk.trigger.isActive(state, env)) return false;
-        return rng.bool(quirk.chance ?? 1);
-    });
+        return uniqBy(shuffled, (q) => q.trigger.id)
+            .slice(0, count)
+            .map((base) => ({
+                ...base,
+                strength: 0.75 + rng.realZeroToOneExclusive() * 0.2, // 0.75..0.95
+            }));
+    }
 
-    return maxBy(firing, (q) => q.strength) ?? null;
+    check(state: CreatureState, env: Environment): Quirk | null {
+        const firing = state.quirks.filter((quirk) => {
+            const quirkOnCooldown = (state.cooldowns.get(quirk) ?? 0) > 0;
+            const actionOnCooldown =
+                (state.cooldowns.get(quirk.action) ?? 0) > 0;
+            if (quirkOnCooldown || actionOnCooldown) return false;
+            if (!quirk.trigger.isActive(state, env)) return false;
+            return this.rng.bool(quirk.chance ?? 1);
+        });
+
+        return maxBy(firing, (q) => q.strength) ?? null;
+    }
 }

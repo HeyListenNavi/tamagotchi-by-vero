@@ -1,4 +1,4 @@
-import PF from 'pathfinding';
+import type { Grid } from './grid';
 import { Random } from 'random-js';
 
 export interface TileCoordinate {
@@ -30,7 +30,7 @@ export interface Action {
         state: CreatureState,
         environment: Environment,
         rng: Random,
-        grid: PF.Grid
+        grid: Grid
     ) => TargetPick;
 
     present: (state: CreatureState, environment: Environment) => void;

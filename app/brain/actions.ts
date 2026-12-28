@@ -1,6 +1,6 @@
 import { scaleLinear, scalePow, scaleSqrt } from 'd3-scale';
 import { clamp } from 'es-toolkit';
-import { GRID_SIZE, pickPropByTags, pickWalkableTile } from './grid';
+import { GRID_SIZE, Grid } from './grid';
 import { Action, CreatureState, Environment, Prop, TargetPick } from './types';
 
 const NONE: TargetPick = { propInstanceId: null, tile: null };
@@ -42,7 +42,7 @@ export const wander: Action = {
     id: 'wander',
     pickTarget: (_s, _e, rng, grid) => ({
         propInstanceId: null,
-        tile: pickWalkableTile(grid, rng),
+        tile: grid.pickWalkableTile(rng),
     }),
     durationSeconds: 25,
     cooldownSeconds: 60, // 25s active + 35s break
@@ -94,17 +94,17 @@ export const nap: Action = {
     id: 'nap',
     pickTarget: (s, env, rng, grid) => {
         if (env.weather === 'hot') {
-            return { propInstanceId: null, tile: pickWalkableTile(grid, rng) };
+            return { propInstanceId: null, tile: grid.pickWalkableTile(rng) };
         }
         if (
             (env.weather === 'storm' || env.weather === 'windy') &&
             s.genome.boldness < 0.45
         ) {
-            const box = pickPropByTags(env, ['box'], rng);
+            const box = Grid.pickPropByTags(env, ['box'], rng);
             if (box) return propPick(box);
         }
         return propPick(
-            pickPropByTags(env, ['bed', 'box', 'rug', 'perch'], rng)
+            Grid.pickPropByTags(env, ['bed', 'box', 'rug', 'perch'], rng)
         );
     },
     durationSeconds: 120,
@@ -209,9 +209,9 @@ export const inspectProp: Action = {
 export const playToy: Action = {
     id: 'play_toy',
     pickTarget: (_s, env, rng, grid) => {
-        const toy = pickPropByTags(env, ['toy', 'box'], rng);
+        const toy = Grid.pickPropByTags(env, ['toy', 'box'], rng);
         if (toy) return propPick(toy);
-        return { propInstanceId: null, tile: pickWalkableTile(grid, rng) };
+        return { propInstanceId: null, tile: grid.pickWalkableTile(rng) };
     },
     durationSeconds: 25,
     cooldownSeconds: 85, // 25s active + 60s break
@@ -252,7 +252,7 @@ export const bolt: Action = {
     id: 'bolt',
     pickTarget: (_s, _e, rng, grid) => ({
         propInstanceId: null,
-        tile: pickWalkableTile(grid, rng),
+        tile: grid.pickWalkableTile(rng),
     }),
     durationSeconds: 15,
     cooldownSeconds: 150, // 15s sprint + 135s break
@@ -337,7 +337,7 @@ export const groom: Action = {
 export const warmUp: Action = {
     id: 'warm_up',
     pickTarget: (_s, env, rng) => {
-        const prop = pickPropByTags(env, ['lamp', 'bed', 'box', 'rug'], rng);
+        const prop = Grid.pickPropByTags(env, ['lamp', 'bed', 'box', 'rug'], rng);
         return prop
             ? propPick(prop)
             : { propInstanceId: null, tile: { x: 3, z: 3 } };
@@ -378,7 +378,7 @@ export const warmUp: Action = {
 export const eat: Action = {
     id: 'eat',
     pickTarget: (_s, env, rng) =>
-        propPick(pickPropByTags(env, ['food', 'bowl'], rng)),
+        propPick(Grid.pickPropByTags(env, ['food', 'bowl'], rng)),
     durationSeconds: 25,
     cooldownSeconds: 115, // 25s active + 90s break
     moveSpeed: 1.0,
@@ -416,8 +416,8 @@ export const tapGlass: Action = {
     pickTarget: (_s, _e, rng, grid) => ({
         propInstanceId: null,
         tile:
-            pickWalkableTile(grid, rng, (t) => t.z === GRID_SIZE - 1) ??
-            pickWalkableTile(grid, rng),
+            grid.pickWalkableTile(rng, (t) => t.z === GRID_SIZE - 1) ??
+            grid.pickWalkableTile(rng),
     }),
     durationSeconds: 15,
     cooldownSeconds: 90, // 15s active + 75s break
@@ -499,8 +499,8 @@ export const coldShoulder: Action = {
     pickTarget: (_s, _e, rng, grid) => ({
         propInstanceId: null,
         tile:
-            pickWalkableTile(grid, rng, (t) => t.x <= 2 && t.z === 0) ??
-            pickWalkableTile(grid, rng),
+            grid.pickWalkableTile(rng, (t) => t.x <= 2 && t.z === 0) ??
+            grid.pickWalkableTile(rng),
     }),
     durationSeconds: 30,
     cooldownSeconds: 150, // 30s active + 120s break

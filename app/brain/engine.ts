@@ -1,5 +1,4 @@
 import { clamp } from 'es-toolkit';
-import PF from 'pathfinding';
 import { Random } from 'random-js';
 
 import {
@@ -15,19 +14,9 @@ import {
     wander,
     warmUp,
 } from './actions';
-import { ActionDecision, pickAction } from './brain';
-import {
-    GRID_SIZE,
-    buildGrid,
-    distance,
-    findNearestAdjacent,
-    findPath,
-    getInteractionTiles,
-    pickPropByTags,
-    pickWalkableTile,
-    toGridTile,
-} from './grid';
-import { checkQuirks, rollBirthQuirks } from './quirks';
+import { ActionDecision, Brain } from './brain';
+import { Grid } from './grid';
+import { QuirkSystem } from './quirks';
 import {
     Action,
     CreatureState,
@@ -48,10 +37,16 @@ const MIN_HABIT_BONUS_SCORE = -0.25;
 const MAX_HABIT_BONUS_SCORE = 0.35;
 
 export class PetEngine {
+    private readonly brain: Brain;
+    private readonly quirks: QuirkSystem;
+
     constructor(
         public readonly state: CreatureState,
         private readonly rng: Random
-    ) { }
+    ) {
+        this.brain = new Brain(rng);
+        this.quirks = new QuirkSystem(rng);
+    }
 
     static create(
         id: string,
@@ -88,11 +83,11 @@ export class PetEngine {
         this.clampDrives();
 
         if (this.state.actionTimer >= this.state.currentAction.durationSeconds) {
-            const quirk = checkQuirks(this.state, env, this.rng);
+            const quirk = this.quirks.check(this.state, env);
             if (quirk) {
                 events.push(this.applyQuirk(env, quirk, elapsedSeconds));
             } else {
-                const decision = pickAction(this.state, env, this.rng);
+                const decision = this.brain.pickAction(this.state, env);
                 const event = this.applyAction(env, decision, elapsedSeconds);
                 if (event) events.push(event);
             }
@@ -147,12 +142,12 @@ export class PetEngine {
             this.state.actionTimer < recoil.durationSeconds;
         if (isRecoveringFromRecoil) return null;
 
-        const quirk = checkQuirks(this.state, env, this.rng);
+        const quirk = this.quirks.check(this.state, env);
         if (quirk) {
             return this.applyQuirk(env, quirk, elapsedSeconds);
         }
 
-        const decision = pickAction(this.state, env, this.rng);
+        const decision = this.brain.pickAction(this.state, env);
         if (decision.action === this.state.currentAction) {
             return null;
         }
@@ -195,14 +190,13 @@ export class PetEngine {
         this.state.targetProp = null;
         this.setCooldown(recoil, recoil.cooldownSeconds ?? 5);
 
-        const grid = buildGrid(env.placedProps);
-        const start = toGridTile(this.state.position);
-        const fleeTile = pickWalkableTile(
-            grid,
+        const grid = Grid.fromProps(env.placedProps);
+        const start = Grid.toTile(this.state.position);
+        const fleeTile = grid.pickWalkableTile(
             this.rng,
-            (t) => distance(start, t) >= 2
+            (t) => Grid.distance(start, t) >= 2
         );
-        this.state.path = fleeTile ? findPath(start, fleeTile, grid) : [];
+        this.state.path = fleeTile ? grid.findPath(start, fleeTile) : [];
 
         events.push({
             elapsedSeconds,
@@ -381,8 +375,8 @@ export class PetEngine {
         action: Action,
         preferredPropTags?: string[]
     ): void {
-        const grid = buildGrid(env.placedProps);
-        const start = toGridTile(this.state.position);
+        const grid = Grid.fromProps(env.placedProps);
+        const start = Grid.toTile(this.state.position);
         const { prop, tiles } = this.resolveActionTarget(
             action,
             env,
@@ -396,7 +390,7 @@ export class PetEngine {
             return;
         }
 
-        const reachable = findNearestAdjacent(start, tiles, grid);
+        const reachable = grid.findNearestAdjacent(start, tiles);
         if (!reachable) {
             this.state.targetProp = null;
             this.state.path = [];
@@ -404,21 +398,21 @@ export class PetEngine {
         }
 
         this.state.targetProp = prop;
-        this.state.path = findPath(start, reachable, grid);
+        this.state.path = grid.findPath(start, reachable);
     }
 
     private resolveActionTarget(
         action: Action,
         env: Environment,
-        grid: PF.Grid,
+        grid: Grid,
         preferredPropTags?: string[]
     ): { prop: Prop | null; tiles: TileCoordinate[] } {
         if (preferredPropTags && preferredPropTags.length > 0) {
-            const preferred = pickPropByTags(env, preferredPropTags, this.rng);
+            const preferred = Grid.pickPropByTags(env, preferredPropTags, this.rng);
             if (preferred) {
                 return {
                     prop: preferred,
-                    tiles: getInteractionTiles(preferred),
+                    tiles: Grid.getInteractionTiles(preferred),
                 };
             }
         }
@@ -431,7 +425,7 @@ export class PetEngine {
                 ) ?? null)
                 : null;
             if (picked.tile) return { prop, tiles: [picked.tile] };
-            return { prop, tiles: prop ? getInteractionTiles(prop) : [] };
+            return { prop, tiles: prop ? Grid.getInteractionTiles(prop) : [] };
         }
 
         return { prop: null, tiles: [] };
@@ -456,7 +450,7 @@ export function createCreature(
         path: [],
         drives: overrides?.drives ?? createDefaultDrives(),
         genome: overrides?.genome ?? rollGenome(rng),
-        quirks: overrides?.quirks ?? rollBirthQuirks(rng, 2),
+        quirks: overrides?.quirks ?? QuirkSystem.rollBirthQuirks(rng, 2),
         habitBonuses: {},
         currentAction: idle,
         targetProp: null,
