@@ -1,7 +1,18 @@
 import { scaleLinear } from 'd3-scale';
-import type { Action, Quirk, Trigger } from './types';
+import { clamp } from 'es-toolkit';
+import type { Action, CreatureState, Environment } from './types';
 
 const present = (): void => { };
+
+function getDayNightMood(state: CreatureState, env: Environment): number {
+    const isNight = env.hourOfDay >= 22 || env.hourOfDay < 5;
+    const nightLover = state.genome.nocturnality;
+    const timeMood = isNight ? nightLover * 2 - 1 : 1 - nightLover * 2;
+    const darkMood = env.lightLevel < 0.25 ? (nightLover - 0.5) * 0.4 : 0;
+    return clamp(timeMood + darkMood, -1, 1);
+}
+
+const DAY_NIGHT_WEIGHT = 0.15;
 
 export const idle: Action = {
     id: 'idle',
@@ -34,6 +45,7 @@ export const wander: Action = {
             env.weather === 'windy'
                 ? scaleLinear([0, 1], [0, 0.10]).clamp(true)(s.genome.curiosity)
                 : 0;
+        const dayNight = getDayNightMood(s, env) * DAY_NIGHT_WEIGHT;
 
         return (
             boredom +
@@ -41,7 +53,8 @@ export const wander: Action = {
             restlessness +
             boldness +
             ownerWalking +
-            windyCuriosity
+            windyCuriosity +
+            dayNight
         );
     },
     onTick: (s, dt) => {
@@ -78,6 +91,7 @@ export const nap: Action = {
             s.drives.hygiene < 0.35 || env.cleanliness < 0.35
                 ? scaleLinear([0, 1], [0, 0.20]).clamp(true)(s.genome.pickiness)
                 : 0;
+        const dayNight = getDayNightMood(s, env) * DAY_NIGHT_WEIGHT;
 
         return Math.max(
             0,
@@ -86,7 +100,8 @@ export const nap: Action = {
             stormHide +
             weatherCozy +
             lowBatteryDrowse -
-            messyPenalty
+            messyPenalty -
+            dayNight
         );
     },
     onTick: (s, dt) => {
@@ -147,8 +162,8 @@ export const playToy: Action = {
     present: present,
 };
 
-export const zoomies: Action = {
-    id: 'zoomies',
+export const bolt: Action = {
+    id: 'bolt',
     durationSeconds: 10,
     moveSpeed: 2.3,
     cooldownSeconds: 90,
@@ -163,6 +178,7 @@ export const zoomies: Action = {
         const aggression = scaleLinear([0, 1], [0, 0.08]).clamp(true)(s.genome.aggression);
         const windyBonus = env.weather === 'windy' ? 0.12 : 0;
         const walkingBonus = env.isWalking ? 0.10 : 0;
+        const dayNight = getDayNightMood(s, env) * DAY_NIGHT_WEIGHT;
 
         return Math.max(
             0,
@@ -171,6 +187,7 @@ export const zoomies: Action = {
             playGene +
             aggression +
             windyBonus +
+            dayNight +
             walkingBonus -
             0.30
         );
@@ -349,7 +366,7 @@ export const ALL_ACTIONS: Action[] = [
     nap,
     inspectProp,
     playToy,
-    zoomies,
+    bolt,
     groom,
     warmUp,
     eat,
@@ -357,277 +374,4 @@ export const ALL_ACTIONS: Action[] = [
     stareCamera,
     coldShoulder,
     recoil,
-];
-
-export const chargerConnected: Trigger = {
-    id: 'charger_connected',
-    label: 'Phone plugged into charger',
-    isActive: (_s, env) => env.isCharging,
-};
-
-export const lowBattery: Trigger = {
-    id: 'low_battery',
-    label: 'Battery below 20% and unplugged',
-    isActive: (_s, env) => env.batteryLevel < 0.2 && !env.isCharging,
-};
-
-export const phoneShaking: Trigger = {
-    id: 'phone_shaking',
-    label: 'Phone is being shaken',
-    isActive: (_s, env) => env.isShaking,
-};
-
-export const ownerWalking: Trigger = {
-    id: 'owner_walking',
-    label: 'Owner is walking',
-    isActive: (_s, env) => env.isWalking,
-};
-
-export const lightsOut: Trigger = {
-    id: 'lights_out',
-    label: 'Ambient light is very dim',
-    isActive: (_s, env) => env.lightLevel < 0.2,
-};
-
-export const lateNight: Trigger = {
-    id: 'late_night',
-    label: 'Late night (23:00-03:59)',
-    isActive: (_s, env) => env.hourOfDay >= 23 || env.hourOfDay <= 3,
-};
-
-export const morningHours: Trigger = {
-    id: 'morning_hours',
-    label: 'Morning (06:00-09:59)',
-    isActive: (_s, env) => env.hourOfDay >= 6 && env.hourOfDay <= 9,
-};
-
-export const rainyWeather: Trigger = {
-    id: 'rainy_weather',
-    label: 'Raining outside',
-    isActive: (_s, env) => env.weather === 'rain',
-};
-
-export const stormyWeather: Trigger = {
-    id: 'stormy_weather',
-    label: 'Storm outside',
-    isActive: (_s, env) => env.weather === 'storm',
-};
-
-export const coldWeather: Trigger = {
-    id: 'cold_weather',
-    label: 'Cold or snowy weather',
-    isActive: (_s, env) => env.weather === 'cold' || env.weather === 'snow',
-};
-
-export const windyWeather: Trigger = {
-    id: 'windy_weather',
-    label: 'Windy weather',
-    isActive: (_s, env) => env.weather === 'windy',
-};
-
-export const hungryPangs: Trigger = {
-    id: 'hungry_pangs',
-    label: 'Hunger below 0.35',
-    isActive: (s) => s.drives.hunger < 0.35,
-};
-
-export const messyRoom: Trigger = {
-    id: 'messy_room',
-    label: 'Pet hygiene or room cleanliness below 0.35',
-    isActive: (s, env) => s.drives.hygiene < 0.35 || env.cleanliness < 0.35,
-};
-
-export const boxAvailable: Trigger = {
-    id: 'box_available',
-    label: 'Box in room and getting sleepy',
-    isActive: (s, env) =>
-        s.drives.energy < 0.6 &&
-        env.placedProps.some((p) => p.tags.includes('box')),
-};
-
-export const lonelyState: Trigger = {
-    id: 'lonely_state',
-    label: 'Affection below 0.40',
-    isActive: (s) => s.drives.affection < 0.4,
-};
-
-export const ALL_TRIGGERS: Trigger[] = [
-    chargerConnected,
-    lowBattery,
-    phoneShaking,
-    ownerWalking,
-    lightsOut,
-    lateNight,
-    morningHours,
-    rainyWeather,
-    stormyWeather,
-    coldWeather,
-    windyWeather,
-    hungryPangs,
-    messyRoom,
-    boxAvailable,
-    lonelyState,
-];
-
-export const QUIRK_POOL: Quirk[] = [
-    {
-        id: 'charge_agitation',
-        name: 'Charge Agitation',
-        description: 'Exhibits sudden bursts of high-speed movement when connected to power.',
-        trigger: chargerConnected,
-        action: zoomies,
-        strength: 0.85,
-        chance: 0.75,
-        cooldownSeconds: 240,
-    },
-    {
-        id: 'charge_proximity',
-        name: 'Charge Proximity',
-        description: 'Moves toward a warm surface or light source while charging.',
-        trigger: chargerConnected,
-        action: warmUp,
-        strength: 0.8,
-        chance: 0.85,
-        cooldownSeconds: 180,
-    },
-    {
-        id: 'low_reserve_dormancy',
-        name: 'Low-Reserve Dormancy',
-        description: 'Retreats to rest when battery drops below 20% while unplugged.',
-        trigger: lowBattery,
-        action: nap,
-        strength: 0.85,
-        chance: 0.9,
-        cooldownSeconds: 180,
-    },
-    {
-        id: 'motion_reactivity',
-        name: 'Motion Reactivity',
-        description: 'Reacts with rapid, erratic movement when the device is shaken.',
-        trigger: phoneShaking,
-        action: zoomies,
-        strength: 0.9,
-        chance: 0.8,
-        cooldownSeconds: 90,
-    },
-    {
-        id: 'kinetic_mirroring',
-        name: 'Kinetic Mirroring',
-        description: 'Paces across the room in response to owner movement.',
-        trigger: ownerWalking,
-        action: wander,
-        strength: 0.75,
-        chance: 0.75,
-        cooldownSeconds: 60,
-    },
-    {
-        id: 'darkness_vigil',
-        name: 'Darkness Vigil',
-        description: 'Holds a steady gaze on the camera when ambient light drops low.',
-        trigger: lightsOut,
-        action: stareCamera,
-        strength: 0.8,
-        chance: 0.75,
-        cooldownSeconds: 180,
-    },
-    {
-        id: 'nocturnal_restlessness',
-        name: 'Nocturnal Restlessness',
-        description: 'Undergoes sudden surges of activity between 23:00 and 03:59.',
-        trigger: lateNight,
-        action: zoomies,
-        strength: 0.85,
-        chance: 0.8,
-        cooldownSeconds: 180,
-    },
-    {
-        id: 'morning_observation',
-        name: 'Morning Observation',
-        description: 'Orients directly toward the camera during morning hours.',
-        trigger: morningHours,
-        action: stareCamera,
-        strength: 0.75,
-        chance: 0.7,
-        cooldownSeconds: 240,
-    },
-    {
-        id: 'rain_approach',
-        name: 'Rain Approach',
-        description: 'Moves to the front glass boundary during rainfall.',
-        trigger: rainyWeather,
-        action: tapGlass,
-        strength: 0.8,
-        chance: 0.75,
-        cooldownSeconds: 180,
-    },
-    {
-        id: 'storm_withdrawal',
-        name: 'Storm Withdrawal',
-        description: 'Remains asleep for the duration of storm conditions.',
-        trigger: stormyWeather,
-        action: nap,
-        strength: 0.9,
-        chance: 0.9,
-        cooldownSeconds: 120,
-    },
-    {
-        id: 'thermal_seeking',
-        name: 'Thermal Seeking',
-        description: 'Prioritizes lamps, bedding, or sheltered spots during cold or snowy weather.',
-        trigger: coldWeather,
-        action: warmUp,
-        strength: 0.85,
-        chance: 0.85,
-        cooldownSeconds: 120,
-    },
-    {
-        id: 'wind_sensitivity',
-        name: 'Wind Sensitivity',
-        description: 'Shows increased engagement with toys during windy weather.',
-        trigger: windyWeather,
-        action: playToy,
-        strength: 0.8,
-        chance: 0.8,
-        cooldownSeconds: 120,
-    },
-    {
-        id: 'hunger_signaling',
-        name: 'Hunger Signaling',
-        description: 'Taps the glass repeatedly when hunger drops low.',
-        trigger: hungryPangs,
-        action: tapGlass,
-        strength: 0.85,
-        chance: 0.85,
-        cooldownSeconds: 90,
-    },
-    {
-        id: 'sanitation_aversion',
-        name: 'Sanitation Aversion',
-        description: 'Withdraws and avoids interaction when hygiene or room cleanliness is low.',
-        trigger: messyRoom,
-        action: coldShoulder,
-        strength: 0.85,
-        chance: 0.8,
-        cooldownSeconds: 120,
-    },
-    {
-        id: 'enclosure_preference',
-        name: 'Enclosure Preference',
-        description: 'Favors resting inside enclosed boxes over standard bedding.',
-        trigger: boxAvailable,
-        action: nap,
-        strength: 0.85,
-        chance: 0.9,
-        cooldownSeconds: 90,
-    },
-    {
-        id: 'isolation_fixation',
-        name: 'Isolation Fixation',
-        description: 'Maintains unblinking eye contact when affection drops low.',
-        trigger: lonelyState,
-        action: stareCamera,
-        strength: 0.75,
-        chance: 0.7,
-        cooldownSeconds: 120,
-    },
 ];
